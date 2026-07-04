@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WKF Karate Scoreboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Arial', sans-serif; }
+        body { background: #111; color: #fff; display: flex; flex-direction: column; height: 100vh; justify-content: space-between; overflow: hidden; }
+
+        /* Top Timer Control Bar */
+        .timer-container { text-align: center; background: #222; padding: 12px; border-bottom: 3px solid #444; }
+        #timer { font-size: 4rem; font-weight: bold; font-family: monospace; color: #ffcc00; margin-bottom: 8px; }
+        .timer-btn { padding: 10px 18px; font-size: 0.95rem; font-weight: bold; margin: 3px 4px; cursor: pointer; border: none; border-radius: 5px; background: #444; color: white; transition: 0.2s; }
+        .timer-btn:hover { background: #555; }
+        #start-btn { background: #28a745; }
+        #start-btn:hover { background: #218838; }
+        .undo-btn { background: #6c47b8; }
+        .undo-btn:hover { background: #55368f; }
+        .undo-btn:disabled { background: #333; color: #666; cursor: not-allowed; }
+        .buzzer-btn { background: #b8860b; }
+        .buzzer-btn:hover { background: #96700a; }
+        .mute-btn { background: #333; }
+
+        .duration-row { margin-top: 6px; }
+        .duration-btn { padding: 7px 14px; font-size: 0.85rem; font-weight: bold; margin: 3px 3px; cursor: pointer; border: 2px solid #555; border-radius: 5px; background: #2a2a2a; color: #ccc; transition: 0.2s; }
+        .duration-btn:hover { background: #3a3a3a; color: #fff; }
+        .duration-btn.active { background: #ffcc00; color: #111; border-color: #ffcc00; }
+
+        /* Main Players Split Screen */
+        .scoreboard { display: flex; flex: 1; width: 100%; min-height: 0; }
+        .player-section { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-around; padding: 14px; text-align: center; position: relative; overflow-y: auto; }
+
+        .aka { background: #dc3545; }
+        .ao { background: #0056b3; }
+
+        .player-title { font-size: 2rem; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; }
+
+        /* Senshu dot */
+        .senshu-indicator { width: 28px; height: 28px; border-radius: 50%; background: transparent; border: 3px solid rgba(255,255,255,0.5); cursor: pointer; transition: 0.3s; }
+        .senshu-active { background: #ffcc00; border-color: #fff; box-shadow: 0 0 15px #ffcc00; }
+        .senshu-label { font-size: 0.7rem; letter-spacing: 1px; opacity: 0.8; margin-top: 4px; }
+
+        .score { font-size: 7.5rem; font-weight: bold; font-family: monospace; line-height: 1; margin: 8px 0; }
+
+        .btn-group { display: flex; gap: 8px; width: 100%; max-width: 400px; }
+        .score-btn { flex: 1; padding: 14px; font-size: 1.1rem; font-weight: bold; border: 2px solid rgba(255,255,255,0.4); border-radius: 8px; cursor: pointer; background: rgba(0,0,0,0.4); color: white; transition: 0.2s; }
+        .score-btn:hover { background: rgba(255,255,255,0.2); }
+        .minus-btn { background: rgba(0,0,0,0.6); font-size: 0.9rem; padding: 8px; border-radius: 5px; border: none; color: #ddd; cursor: pointer; margin-top: 6px; }
+        .minus-btn:hover { color: #fff; }
+
+        /* Warning / Penalty Panel */
+        .penalty-panel { width: 100%; max-width: 400px; margin-top: 12px; background: rgba(0,0,0,0.35); border-radius: 8px; padding: 12px; }
+        .penalty-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .penalty-label { font-size: 0.8rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85; white-space: nowrap; }
+        .penalty-status { flex: 1; font-size: 1rem; font-weight: bold; padding: 6px 8px; border-radius: 4px; background: rgba(255,255,255,0.08); text-align: center; }
+        .penalty-status.level-1 { background: #fff3cd; color: #333; }
+        .penalty-status.level-2 { background: #ffc107; color: #222; }
+        .penalty-status.level-3 { background: #fd7e14; color: #222; }
+        .penalty-status.level-4 { background: #212529; color: #ff4d4d; border: 1px solid #ff4d4d; }
+        .penalty-btns { display: flex; gap: 6px; }
+        .penalty-btns button { padding: 8px 12px; font-size: 0.85rem; font-weight: bold; border: none; border-radius: 4px; cursor: pointer; }
+        .chukup-btn { background: #ffc107; color: #222; }
+        .chukup-btn:hover { background: #e0a800; }
+        .pen-minus { background: rgba(0,0,0,0.4); color: #ccc; }
+        .pen-minus:hover { color: #fff; }
+
+        /* Winner Overlay */
+        .winner-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+            display: none; align-items: center; justify-content: center;
+            flex-direction: column; z-index: 999; text-align: center;
+        }
+        .winner-overlay.show { display: flex; }
+        .winner-overlay .winner-text {
+            font-size: 5rem; font-weight: bold; text-transform: uppercase;
+            letter-spacing: 4px; margin-bottom: 12px;
+            animation: winnerPulse 1s ease-in-out infinite;
+        }
+        .winner-overlay .winner-text.aka-win { color: #ff4d4d; text-shadow: 0 0 30px #ff4d4d; }
+        .winner-overlay .winner-text.ao-win { color: #4da6ff; text-shadow: 0 0 30px #4da6ff; }
+        .winner-overlay .winner-sub { font-size: 1.3rem; color: #ccc; letter-spacing: 2px; margin-bottom: 24px; }
+        .winner-overlay button {
+            padding: 12px 24px; font-size: 1rem; font-weight: bold; border: none;
+            border-radius: 6px; cursor: pointer; background: #444; color: #fff;
+        }
+        .winner-overlay button:hover { background: #555; }
+        @keyframes winnerPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+    
+/* Academy Title */
+.academy-title {
+    width:100%;
+    text-align:center;
+    background:#000;
+    color:#fff;
+    font-size:2.2rem;
+    font-weight:bold;
+    letter-spacing:2px;
+    padding:12px 0;
+    border-bottom:3px solid #ffcc00;
+    text-transform:uppercase;
+}
+
+</style>
+</head>
+<body>
+    <!-- Academy Title -->
+    <div class="academy-title">Ratlam Karate Academy</div>
+
+
+    <!-- Match Timer Panel -->
+    <div class="timer-container">
+        <div id="timer">03:00</div>
+        <button class="timer-btn" id="start-btn" onclick="toggleTimer()">START</button>
+        <button class="timer-btn" onclick="resetTimer()">RESET TIME</button>
+        <button class="timer-btn undo-btn" id="undo-btn" onclick="undoLast()" disabled>UNDO</button>
+        <button class="timer-btn buzzer-btn" onclick="manualBuzzer()">BUZZER</button>
+        <button class="timer-btn mute-btn" id="mute-btn" onclick="toggleMute()">🔊 SOUND</button>
+        <button class="timer-btn" onclick="resetMatch()">RESET MATCH</button>
+        <div class="duration-row">
+            <button class="duration-btn" id="dur-30" onclick="setDuration(30)">0.5 min</button>
+            <button class="duration-btn" id="dur-60" onclick="setDuration(60)">1 min</button>
+            <button class="duration-btn" id="dur-90" onclick="setDuration(90)">1.5 min</button>
+            <button class="duration-btn" id="dur-120" onclick="setDuration(120)">2 min</button>
+            <button class="duration-btn active" id="dur-180" onclick="setDuration(180)">3 min</button>
+        </div>
+    </div>
+
+    <!-- Players Board -->
+    <div class="scoreboard">
+        <!-- AKA (RED) SIDE -->
+        <div class="player-section aka">
+            <div class="player-title">AKA (RED)</div>
+            <div style="display:flex; flex-direction:column; align-items:center;">
+                <div class="senshu-indicator" id="senshu-aka" onclick="toggleSenshu('aka')" title="Toggle Senshu"></div>
+                <div class="senshu-label">SENSHU</div>
+            </div>
+            <div class="score" id="score-aka">0</div>
+            <div style="display: flex; flex-direction: column; align-items: center; width: 100%;">
+                <div class="btn-group">
+                    <button class="score-btn" onclick="changeScore('aka', 1)">Yuko (+1)</button>
+                    <button class="score-btn" onclick="changeScore('aka', 2)">Waza-Ari (+2)</button>
+                    <button class="score-btn" onclick="changeScore('aka', 3)">Ippon (+3)</button>
+                </div>
+                <button class="minus-btn" onclick="changeScore('aka', -1)">Points -1</button>
+
+                <div class="penalty-panel">
+                    <div class="penalty-row">
+                        <div class="penalty-label">Warning</div>
+                        <div class="penalty-status" id="pen-aka">-</div>
+                        <div class="penalty-btns">
+                            <button class="pen-minus" onclick="changePenalty('aka',-1)">-</button>
+                            <button class="chukup-btn" onclick="changePenalty('aka',1)">⚠ Chukup</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AO (BLUE) SIDE -->
+        <div class="player-section ao">
+            <div class="player-title">AO (BLUE)</div>
+            <div style="display:flex; flex-direction:column; align-items:center;">
+                <div class="senshu-indicator" id="senshu-ao" onclick="toggleSenshu('ao')" title="Toggle Senshu"></div>
+                <div class="senshu-label">SENSHU</div>
+            </div>
+            <div class="score" id="score-ao">0</div>
+            <div style="display: flex; flex-direction: column; align-items: center; width: 100%;">
+                <div class="btn-group">
+                    <button class="score-btn" onclick="changeScore('ao', 1)">Yuko (+1)</button>
+                    <button class="score-btn" onclick="changeScore('ao', 2)">Waza-Ari (+2)</button>
+                    <button class="score-btn" onclick="changeScore('ao', 3)">Ippon (+3)</button>
+                </div>
+                <button class="minus-btn" onclick="changeScore('ao', -1)">Points -1</button>
+
+                <div class="penalty-panel">
+                    <div class="penalty-row">
+                        <div class="penalty-label">Warning</div>
+                        <div class="penalty-status" id="pen-ao">-</div>
+                        <div class="penalty-btns">
+                            <button class="pen-minus" onclick="changePenalty('ao',-1)">-</button>
+                            <button class="chukup-btn" onclick="changePenalty('ao',1)">⚠ Chukup</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ---------- State ----------
+        let scores = { aka: 0, ao: 0 };
+        let senshu = { aka: false, ao: false };
+        // Single warning/penalty track per player: 0 = none, escalates up to 4
+        let penalties = { aka: 0, ao: 0 };
+        const PENALTY_NAMES = ['-', 'Chukup', 'Keikoku', 'Hansoku-Chui', 'Hansoku'];
+        const SENSHU_CANCEL_WINDOW = 15; // seconds left in the match
+
+        let timerInterval = null;
+        let matchDuration = 180; // currently selected match length in seconds
+        let timeRemaining = 180; // 3 minutes in seconds
+        let isRunning = false;
+
+        // Undo history: snapshots taken BEFORE each mutating action
+        let history = [];
+        const MAX_HISTORY = 50;
+
+        // Sound
+        let muted = false;
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            return audioCtx;
+        }
+        function playTone(freq, duration, type = 'sine', volume = 0.25) {
+            if (muted) return;
+            try {
+                const ctx = getAudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.value = volume;
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+                osc.stop(ctx.currentTime + duration);
+            } catch (e) { /* audio not available, fail silently */ }
+        }
+        function playScoreBeep() { playTone(880, 0.12, 'sine', 0.2); }
+        function playPenaltyBeep() { playTone(300, 0.18, 'square', 0.2); }
+        function playSenshuCancelTone() { playTone(150, 0.35, 'square', 0.25); }
+        function playBuzzer() {
+            playTone(180, 0.9, 'sawtooth', 0.3);
+            setTimeout(() => playTone(180, 0.9, 'sawtooth', 0.3), 950);
+        }
+        function playWinSound() {
+            // Simple triumphant rising sequence
+            playTone(523.25, 0.18, 'triangle', 0.3);           // C5
+            setTimeout(() => playTone(659.25, 0.18, 'triangle', 0.3), 180); // E5
+            setTimeout(() => playTone(783.99, 0.35, 'triangle', 0.3), 360); // G5
+        }
+        function toggleMute() {
+            muted = !muted;
+            document.getElementById('mute-btn').innerText = muted ? '🔇 MUTED' : '🔊 SOUND';
+        }
+        function manualBuzzer() { playBuzzer(); }
+
+        // ---------- Undo ----------
+        function snapshot() {
+            return {
+                scores: { ...scores },
+                senshu: { ...senshu },
+                penalties: { ...penalties }
+            };
+        }
+        function pushHistory() {
+            history.push(snapshot());
+            if (history.length > MAX_HISTORY) history.shift();
+            document.getElementById('undo-btn').disabled = false;
+        }
+        function undoLast() {
+            if (history.length === 0) return;
+            const prev = history.pop();
+            scores = prev.scores;
+            senshu = prev.senshu;
+            penalties = prev.penalties;
+            matchOver = false;
+            dismissWinner();
+            renderAll();
+            document.getElementById('undo-btn').disabled = history.length === 0;
+        }
+        function renderAll() {
+            document.getElementById('score-aka').innerText = scores.aka;
+            document.getElementById('score-ao').innerText = scores.ao;
+            updateSenshuUI();
+            updatePenaltyUI('aka');
+            updatePenaltyUI('ao');
+        }
+
+        // ---------- Score logic ----------
+        let matchOver = false;
+        function changeScore(player, points) {
+            if (matchOver) return; // no more scoring once a winner is declared
+            pushHistory();
+            scores[player] += points;
+            if (scores[player] < 0) scores[player] = 0;
+            document.getElementById(`score-${player}`).innerText = scores[player];
+            playScoreBeep();
+            checkWinCondition();
+        }
+
+        // ---------- Win logic ----------
+        // Rule: a player wins outright if their score reaches 8 while the
+        // opponent's score is still 0.
+        function checkWinCondition() {
+            if (matchOver) return;
+            const akaWins = scores.aka >= 8 && scores.ao === 0;
+            const aoWins = scores.ao >= 8 && scores.aka === 0;
+            if (akaWins || aoWins) {
+                declareWinner(akaWins ? 'aka' : 'ao');
+            }
+        }
+        function declareWinner(player) {
+            matchOver = true;
+            if (isRunning) toggleTimer();
+            const overlay = document.getElementById('winner-overlay');
+            const text = document.getElementById('winner-text');
+            text.innerText = player === 'aka' ? 'AKA WINS!' : 'AO WINS!';
+            text.className = 'winner-text ' + (player === 'aka' ? 'aka-win' : 'ao-win');
+            overlay.classList.add('show');
+            playWinSound();
+        }
+        function dismissWinner() {
+            document.getElementById('winner-overlay').classList.remove('show');
+        }
+
+        // ---------- Senshu logic ----------
+        function toggleSenshu(player) {
+            pushHistory();
+            const opponent = player === 'aka' ? 'ao' : 'aka';
+            senshu[player] = !senshu[player];
+            if (senshu[player]) senshu[opponent] = false;
+            updateSenshuUI();
+        }
+        function updateSenshuUI() {
+            document.getElementById('senshu-aka').classList.toggle('senshu-active', senshu.aka);
+            document.getElementById('senshu-ao').classList.toggle('senshu-active', senshu.ao);
+        }
+
+        // ---------- Penalty / Warning logic ----------
+        // Single escalating warning track per player: Chukup -> Keikoku -> Hansoku-Chui -> Hansoku.
+        // House rule per request: if a player picks up a new warning inside the last 15 seconds
+        // of the match, that player's own Senshu advantage is cancelled.
+        function changePenalty(player, delta) {
+            pushHistory();
+            let level = penalties[player] + delta;
+            if (level < 0) level = 0;
+            if (level > 4) level = 4;
+            const increased = delta > 0 && level > penalties[player];
+            penalties[player] = level;
+            updatePenaltyUI(player);
+
+            if (increased) {
+                playPenaltyBeep();
+                if (timeRemaining <= SENSHU_CANCEL_WINDOW && timeRemaining > 0 && senshu[player]) {
+                    senshu[player] = false;
+                    updateSenshuUI();
+                    playSenshuCancelTone();
+                }
+            }
+        }
+        function updatePenaltyUI(player) {
+            const level = penalties[player];
+            const el = document.getElementById(`pen-${player}`);
+            el.innerText = PENALTY_NAMES[level];
+            el.className = 'penalty-status' + (level > 0 ? ` level-${level}` : '');
+        }
+
+        // ---------- Timer Logic ----------
+        function updateTimerDisplay() {
+            let minutes = Math.floor(timeRemaining / 60);
+            let seconds = timeRemaining % 60;
+            document.getElementById('timer').innerText =
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function toggleTimer() {
+            const startBtn = document.getElementById('start-btn');
+            if (isRunning) {
+                clearInterval(timerInterval);
+                startBtn.innerText = "START";
+                startBtn.style.background = "#28a745";
+                isRunning = false;
+            } else {
+                if (timeRemaining <= 0) return;
+                isRunning = true;
+                startBtn.innerText = "PAUSE";
+                startBtn.style.background = "#dc3545";
+                const endAt = Date.now() + timeRemaining * 1000;
+                timerInterval = setInterval(() => {
+                    timeRemaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+                    updateTimerDisplay();
+                    if (timeRemaining <= 0) {
+                        clearInterval(timerInterval);
+                        isRunning = false;
+                        playBuzzer();
+                        startBtn.innerText = "START";
+                        startBtn.style.background = "#28a745";
+                    }
+                }, 250);
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timeRemaining = matchDuration;
+            isRunning = false;
+            document.getElementById('start-btn').innerText = "START";
+            document.getElementById('start-btn').style.background = "#28a745";
+            updateTimerDisplay();
+        }
+
+        function setDuration(seconds) {
+            matchDuration = seconds;
+            document.querySelectorAll('.duration-btn').forEach(btn => btn.classList.remove('active'));
+            const activeBtn = document.getElementById(`dur-${seconds}`);
+            if (activeBtn) activeBtn.classList.add('active');
+            resetTimer();
+        }
+
+        function resetMatch() {
+            resetTimer();
+            scores = { aka: 0, ao: 0 };
+            senshu = { aka: false, ao: false };
+            penalties = { aka: 0, ao: 0 };
+            history = [];
+            matchOver = false;
+            dismissWinner();
+            document.getElementById('undo-btn').disabled = true;
+            renderAll();
+        }
+    </script>
+    <!-- Winner Announcement Overlay -->
+    <div class="winner-overlay" id="winner-overlay">
+        <div class="winner-text" id="winner-text">AKA WINS!</div>
+        <div class="winner-sub">Winning by 8-point gap</div>
+        <button onclick="dismissWinner()">CLOSE</button>
+    </div>
+
+    <div style="position: fixed; bottom: 6px; right: 12px; font-size: 0.75rem; color: rgba(255,255,255,0.5); z-index: 1000; pointer-events: none;">made by neer bourasi</div>
+
+</body>
+</html>
